@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>モンスターカードクエスト</title>
+<style>
+:root{--bg:#10142b;--panel:#1c2142;--panel2:#262d55;--text:#f5f6ff;--muted:#b9bee0;--accent:#ffd166;--accent2:#6ee7ff;--danger:#ff6b81;--ok:#7bf1a8;--radius:18px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:radial-gradient(circle at top,#2b356e,var(--bg) 55%);color:var(--text);min-height:100vh}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 14px;background:var(--accent);color:#222;font-weight:700}button.secondary{background:var(--panel2);color:var(--text);border:1px solid #46508c}button.danger{background:var(--danger);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+header{position:sticky;top:0;z-index:5;background:rgba(16,20,43,.92);backdrop-filter:blur(8px);padding:12px 16px;border-bottom:1px solid #333b6e}
+.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;gap:12px;align-items:center}.logo{font-size:22px;font-weight:900}.wallet{display:flex;gap:8px;flex-wrap:wrap}.pill{background:var(--panel);border:1px solid #3b447a;padding:7px 10px;border-radius:999px;font-weight:700}
+main{max-width:980px;margin:auto;padding:18px 14px 110px}.hero{background:linear-gradient(135deg,#3b2d7a,#145c7a);border-radius:24px;padding:22px;margin-bottom:16px;box-shadow:0 14px 35px #0006}.hero h1{margin:0 0 8px;font-size:clamp(26px,6vw,44px)}.hero p{color:#e8ebff;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.grid.wide{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #3d4680;border-radius:var(--radius);padding:14px;box-shadow:0 8px 22px #0004}.card h3{margin:6px 0}.muted{color:var(--muted)}.small{font-size:13px}.emoji{font-size:52px;line-height:1;text-align:center;padding:12px;background:#ffffff14;border-radius:16px}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#ffffff1c;font-size:12px;font-weight:800;margin:2px}.rarity-N{color:#d7dbe8}.rarity-R{color:#7dd3fc}.rarity-SR{color:#c084fc}.rarity-SSR{color:#ffd166}.rarity-UR{color:#ff8fab}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(13,16,36,.97);border-top:1px solid #394273;padding:8px max(8px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom))}
+.tabs .inner{max-width:980px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.tab{background:transparent;color:var(--muted);padding:9px 2px;border-radius:14px}.tab.active{background:var(--accent);color:#222}.tab span{display:block;font-size:20px}.tab small{font-size:12px;font-weight:800}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.subtabs button.active{background:var(--accent2)}
+input,select,textarea{width:100%;padding:11px;border-radius:12px;border:1px solid #46508c;background:#121735;color:var(--text)}label{display:block;margin:12px 0 5px;font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1}
+.bar{height:14px;background:#0b0e22;border-radius:999px;overflow:hidden;border:1px solid #3d4680}.bar>i{display:block;height:100%;background:linear-gradient(90deg,#51e08a,#b7f36d);transition:width .35s}
+.modal{position:fixed;inset:0;background:#050714cc;z-index:20;display:none;align-items:center;justify-content:center;padding:14px}.modal.open{display:flex}.sheet{background:var(--panel);border:1px solid #46508c;border-radius:22px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.log{background:#0d1129;border-radius:14px;padding:12px;min-height:110px;max-height:220px;overflow:auto;white-space:pre-wrap}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto;padding:8px}.msg{max-width:82%;padding:9px 12px;border-radius:16px;background:var(--panel2)}.msg.me{align-self:flex-end;background:#365f8f}.msg.them{align-self:flex-start}
+.toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:#fff;color:#111;padding:11px 16px;border-radius:999px;font-weight:800;z-index:30;display:none;box-shadow:0 10px 30px #0008}
+@media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}.emoji{font-size:42px}.wallet{font-size:13px}.logo{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top"><div class="logo">🃏 モンスターカードクエスト</div><div class="wallet"><span class="pill">🎟️ <span id="tickets">0</span></span><span class="pill">🪙 <span id="gold">0</span></span></div></div></header>
+<main id="app"></main>
+<nav class="tabs"><div class="inner" id="nav"></div></nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const ELEMENTS=["炎","水","風","雷","光","闇"];
+const RACES=[["ドラゴン","🐲"],["獣","🦁"],["鳥","🦅"],["水棲","🐙"],["植物","🌳"],["機械","🤖"],["精霊","🧚"],["悪魔","😈"],["天使","👼"],["昆虫","🦋"]];
+const SKILLS={炎:["フレイムバースト","灼熱の爪","マグマウェーブ"],水:["アクアカッター","深海の渦","癒しの雫"],風:["サイクロン","疾風連撃","天空の翼"],雷:["サンダーボルト","雷鳴拳","プラズマショット"],光:["ホーリーレイ","聖なる裁き","閃光の祈り"],闇:["シャドウクロー","暗黒波","魂喰らい"]};
+const PREFIX={炎:["フレイム","マグマ","ブレイズ","ヒート","イグニス"],水:["アクア","マリン","フロスト","ブルー","リヴァ"],風:["ウィンド","スカイ","エアロ","シルフィ","テンペスト"],雷:["サンダー","ボルト","スパーク","ライジン","プラズマ"],光:["ホーリー","ルミナ","ソル","エンジェル","プリズム"],闇:["シャドウ","ダーク","ノクス","アビス","ヴェノム"]};
+const SUFFIX=["ドラゴン","ウルフ","フェニックス","ゴーレム","サーペント","ナイト","ウィザード","タイガー","シャーク","ローズ","バタフライ","タイタン","フェアリー","デーモン","ガーディアン","ハンター","クイーン","キング","ビースト","スピリット"];
+function seeded(n){let x=Math.sin(n*99991)*10000;return x-Math.floor(x)}
+function rarityFor(i){if(i>=97)return"UR";if(i>=88)return"SSR";if(i>=70)return"SR";if(i>=40)return"R";return"N"}
+const BASE_MONSTERS=Array.from({length:100},(_,i)=>{
+ const element=ELEMENTS[i%6], race=RACES[(i*7)%10], rarity=rarityFor(i);
+ const power={N:1,R:1.35,SR:1.8,SSR:2.45,UR:3.3}[rarity];
+ const name=PREFIX[element][Math.floor(i/6)%5]+SUFFIX[(i*3)%20];
+ return{id:"m"+String(i+1).padStart(3,"0"),name,element,race:race[0],emoji:race[1],rarity,
+ hp:Math.round((90+seeded(i+1)*70)*power),atk:Math.round((14+seeded(i+101)*14)*power),
+ crit:Math.round((3+seeded(i+201)*12+(rarity==="UR"?8:rarity==="SSR"?5:0))*10)/10,
+ skill:SKILLS[element][i%3]};
+});
+const QUESTS=[
+ {id:"q1",name:"はじまりの草原",desc:"野生モンスターが暴れている。まずはここから討伐しよう。",enemy:"m005",rewardTickets:1,rewardGold:300,level:1},
+ {id:"q2",name:"燃える火山洞窟",desc:"洞窟の奥で炎のモンスターが待ち構えている。",enemy:"m036",rewardTickets:2,rewardGold:600,level:5},
+ {id:"q3",name:"深海神殿の守護者",desc:"水の守護者を倒して神殿の宝を取り戻せ。",enemy:"m062",rewardTickets:3,rewardGold:1000,level:10},
+ {id:"q4",name:"雷雲の天空城",desc:"空に浮かぶ城で雷の騎士と対決する。",enemy:"m084",rewardTickets:5,rewardGold:1800,level:16},
+ {id:"q5",name:"終焉の魔王城",desc:"最強クラスのモンスターが君を待っている。",enemy:"m100",rewardTickets:10,rewardGold:3500,level:24}
+];
+const SAVE_KEY="school1-monster-card-quest-v1";
+const DEV_PASSWORD="school1-dev";
+function makeFriendId(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const p=()=>Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join("");return p()+"-"+p()}
+function defaultState(){return{tickets:30,gold:3000,box:[inst("m001"),inst("m014"),inst("m027")],friendId:makeFriendId(),friends:[],bgm:40,se:70,rates:{N:45,R:32,SR:16,SSR:6,UR:1},custom:[],homeTitle:"モンスターカードクエスト",homeBanner:"クエストを討伐して、ガチャで仲間を増やそう！",cleared:{}}}
+function inst(monsterId){return{uid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),monsterId,level:1,evo:0}}
+let state;
+try{state=JSON.parse(localStorage.getItem(SAVE_KEY))||defaultState()}catch(e){state=defaultState()}
+let tab="home",monsterSub="box",selectedFriend=null,battle=null,audioCtx=null,bgmTimer=null;
+function save(){localStorage.setItem(SAVE_KEY,JSON.stringify(state));renderWallet()}
+function monsters(){return BASE_MONSTERS.concat(state.custom)}
+function monster(id){return monsters().find(m=>m.id===id)}
+function stats(item){const m=monster(item.monsterId);const mult=(1+(item.level-1)*.08)*(1+item.evo*.45);return{...m,hp:Math.round(m.hp*mult),atk:Math.round(m.atk*mult),crit:Math.min(60,Math.round((m.crit+item.evo*3)*10)/10),level:item.level,evo:item.evo,uid:item.uid,power:Math.round(m.hp*mult+m.atk*mult*8)}}
+function displayName(m){return["","進化・","究極・"][m.evo||0]+m.name}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",2400)}
+function renderWallet(){$("#tickets").textContent=state.tickets;$("#gold").textContent=state.gold.toLocaleString()}
+function cardHTML(m,extra=""){return`<article class="card"><div class="emoji">${m.emoji}</div><h3>${esc(displayName(m))}</h3><span class="badge rarity-${m.rarity}">${m.rarity}</span><span class="badge">${m.element}属性</span><span class="badge">${m.race}族</span><p class="small muted">Lv.${m.level||1}　HP ${m.hp}　攻撃 ${m.atk}<br>会心率 ${m.crit}%　スキル：${esc(m.skill)}</p>${extra}</article>`}
+function setTab(next){tab=next;render()}
+function renderNav(){const items=[["home","🏠","ホーム"],["monster","👾","モンスター"],["gacha","🎰","ガチャ"],["friend","👥","フレンド"],["settings","⚙️","設定"]];$("#nav").innerHTML=items.map(([id,icon,label])=>`<button class="tab ${tab===id?"active":""}" onclick="setTab('${id}')"><span>${icon}</span><small>${label}</small></button>`).join("")}
+function render(){renderWallet();renderNav();({home:renderHome,monster:renderMonster,gacha:renderGacha,friend:renderFriend,settings:renderSettings}[tab])();window.scrollTo(0,0)}
+function renderHome(){
+ $("#app").innerHTML=`<section class="hero"><h1>${esc(state.homeTitle)}</h1><p>${esc(state.homeBanner)}</p><p class="small">所持モンスター ${state.box.length}体 ／ 図鑑 ${monsters().length}体</p></section>
+ <h2>⚔️ 討伐クエスト</h2><div class="grid wide">${QUESTS.map(q=>{const e=monster(q.enemy);return`<article class="card"><div class="row between"><h3>${q.name}</h3><span class="badge">推奨Lv.${q.level}</span></div><div class="emoji">${e.emoji}</div><p>${q.desc}</p><p class="small muted">敵：${e.name}（${e.rarity}・${e.element}属性）<br>報酬：🎟️${q.rewardTickets} ／ 🪙${q.rewardGold.toLocaleString()} ${state.cleared[q.id]?"／ クリア済み":""}</p><button onclick="startQuest('${q.id}')">クエストへ行く</button></article>`}).join("")}</div>`;
+}
+function renderMonster(){
+ let body="";
+ if(monsterSub==="box"){
+  body=`<div class="grid">${state.box.map(item=>{const m=stats(item);return cardHTML(m,`<div class="row"><button class="secondary" onclick="showDetail('${item.uid}')">詳細</button><button class="danger" onclick="sellMonster('${item.uid}')">売却</button></div>`)}).join("")||"<p>モンスターがいません。</p>"}</div>`;
+ }else if(monsterSub==="train"){
+  body=`<div class="grid">${state.box.map(item=>{const m=stats(item),cost=100*m.level;return cardHTML(m,`<button onclick="trainMonster('${item.uid}')">強化する（🪙${cost}）</button>`)}).join("")}</div>`;
+ }else{
+  body=`<div class="grid">${state.box.map(item=>{const m=stats(item),need=m.evo===0?10:25,cost=m.evo===0?1500:4000;return cardHTML(m,m.evo>=2?`<p class="muted">最終進化済み</p>`:`<p class="small muted">進化条件：Lv.${need}以上 ／ 🪙${cost}</p><button ${m.level<need?"disabled":""} onclick="evolveMonster('${item.uid}')">進化する</button>`)}).join("")}</div>`;
+ }
+ $("#app").innerHTML=`<h2>👾 モンスター</h2><div class="subtabs">
+ <button class="${monsterSub==="box"?"active":""}" onclick="monsterSub='box';renderMonster()">モンスターBOX</button>
+ <button class="${monsterSub==="train"?"active":""}" onclick="monsterSub='train';renderMonster()">育成</button>
+ <button class="${monsterSub==="evolve"?"active":""}" onclick="monsterSub='evolve';renderMonster()">進化</button></div>${body}`;
+}
+function showDetail(uid){const m=stats(state.box.find(x=>x.uid===uid));openModal(`${cardHTML(m)}<p>総合力：${m.power.toLocaleString()}</p><button class="secondary" onclick="closeModal()">閉じる</button>`)}
+function sellPrice(m){return Math.round(({N:100,R:250,SR:600,SSR:1500,UR:4000}[m.rarity])*(1+(m.level-1)*.1)*(1+m.evo))}
+function sellMonster(uid){if(state.box.length<=1)return toast("最後の1体は売却できません");const m=stats(state.box.find(x=>x.uid===uid));if(!confirm(`${displayName(m)}を🪙${sellPrice(m)}で売却しますか？`))return;state.box=state.box.filter(x=>x.uid!==uid);state.gold+=sellPrice(m);save();renderMonster();toast("売却しました")}
+function trainMonster(uid){const item=state.box.find(x=>x.uid===uid),cost=100*item.level;if(state.gold<cost)return toast("ゴールドが足りません");state.gold-=cost;item.level++;save();renderMonster();playSE(660);toast("レベルアップ！")}
+function evolveMonster(uid){const item=state.box.find(x=>x.uid===uid),need=item.evo===0?10:25,cost=item.evo===0?1500:4000;if(item.level<need)return toast(`Lv.${need}が必要です`);if(state.gold<cost)return toast("ゴールドが足りません");state.gold-=cost;item.evo++;save();renderMonster();playSE(880);toast("進化しました！")}
+function renderGacha(){
+ const r=state.rates,total=Object.values(r).reduce((a,b)=>a+Number(b||0),0)||1;
+ $("#app").innerHTML=`<h2>🎰 ガチャ</h2><section class="hero"><h1>モンスターガチャ</h1><p>チケットを使って新しい仲間を迎えよう。10連では最後の1体がSR以上確定！</p>
+ <p class="small">${Object.keys(r).map(k=>`${k} ${(r[k]/total*100).toFixed(1)}%`).join(" ／ ")}</p>
+ <div class="row"><button onclick="drawGacha(1)">単発（🎟️1）</button><button onclick="drawGacha(10)">10連（🎟️10）</button></div></section>
+ <div id="gachaResult" class="grid"></div>`;
+}
+function pickRarity(forceSR=false){const order=["N","R","SR","SSR","UR"];let pool=order.filter(r=>!forceSR||["SR","SSR","UR"].includes(r));let total=pool.reduce((a,r)=>a+Number(state.rates[r]||0),0),roll=Math.random()*total;for(const r of pool){roll-=Number(state.rates[r]||0);if(roll<=0)return r}return pool[pool.length-1]}
+function drawGacha(count){
+ if(state.tickets<count)return toast("チケットが足りません");
+ state.tickets-=count;const results=[];
+ for(let i=0;i<count;i++){const rarity=pickRarity(count===10&&i===9);const pool=monsters().filter(m=>m.rarity===rarity);const m=pool[Math.floor(Math.random()*pool.length)];const item=inst(m.id);state.box.push(item);results.push(stats(item))}
+ save();playSE(990);
+ $("#gachaResult").innerHTML=results.map(m=>cardHTML(m)).join("");
+ toast(`${count}体のモンスターを入手！`);
+}
+function renderFriend(){
+ const friend=state.friends.find(f=>f.id===selectedFriend);
+ $("#app").innerHTML=`<h2>👥 フレンド</h2>
+ <section class="card"><h3>あなたのフレンドID</h3><div class="row"><input class="grow" readonly value="${state.friendId}"><button onclick="copyFriendId()">コピー</button></div>
+ <label>相手のフレンドID</label><div class="row"><input id="friendInput" class="grow" placeholder="例：ABCD-1234"><button onclick="addFriendById()">フレンド登録</button></div></section>
+ <section class="card" style="margin-top:14px"><h3>🌐 オンライン対戦</h3><p class="muted">対戦相手を探して、所持モンスターの最強メンバーでバトルします。</p><button onclick="onlineBattle()">対戦相手を探す</button><div id="onlineResult"></div></section>
+ <h3>フレンド一覧（${state.friends.length}人）</h3><div class="grid wide">${state.friends.map(f=>`<article class="card"><h3>👤 ${esc(f.name)}</h3><p class="small muted">ID：${esc(f.id)}</p><button class="secondary" onclick="selectedFriend='${f.id}';renderFriend()">メッセージ</button></article>`).join("")||"<p class='muted'>まだフレンドがいません。</p>"}</div>
+ ${friend?`<section class="card" style="margin-top:14px"><h3>${esc(friend.name)}とのメッセージ</h3><div class="chat">${friend.messages.map(m=>`<div class="msg ${m.from}">${esc(m.text)}</div>`).join("")||"<p class='muted'>まだメッセージはありません。</p>"}</div><div class="row"><input id="messageInput" class="grow" placeholder="メッセージを入力"><button onclick="sendMessage()">送信</button></div></section>`:""}`;
+}
+function copyFriendId(){navigator.clipboard?.writeText(state.friendId);toast("フレンドIDをコピーしました")}
+function friendName(id){const names=["ユウキ","サクラ","レン","ミオ","カイト","ヒナ","ソラ","アオイ"];let n=0;for(const c of id)n+=c.charCodeAt(0);return names[n%names.length]}
+function addFriend(id,name){if(id===state.friendId)return toast("自分のIDは登録できません");if(state.friends.some(f=>f.id===id))return toast("すでにフレンドです");state.friends.push({id,name:name||friendName(id),messages:[{from:"them",text:"フレンド登録ありがとう！よろしくね！"}]});save();toast("フレンド登録しました")}
+function addFriendById(){const id=$("#friendInput").value.trim().toUpperCase();if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(id))return toast("IDは「ABCD-1234」の形式で入力してください");addFriend(id);renderFriend()}
+function sendMessage(){const input=$("#messageInput"),text=input.value.trim();if(!text)return;const f=state.friends.find(x=>x.id===selectedFriend);f.messages.push({from:"me",text});save();renderFriend();setTimeout(()=>{f.messages.push({from:"them",text:["いいね！","今度クエスト一緒に行こう！","ガチャで強いモンスター出た？","了解！また対戦しよう！"][Math.floor(Math.random()*4)]});save();if(tab==="friend")renderFriend()},900)}
+function onlineBattle(){
+ const opponent={id:makeFriendId(),name:friendName(makeFriendId())};
+ const mine=state.box.map(stats).sort((a,b)=>b.power-a.power)[0];
+ const enemyBase=monsters()[Math.floor(Math.random()*monsters().length)];
+ const myScore=mine.power*(0.85+Math.random()*.4),enemyScore=(enemyBase.hp+enemyBase.atk*8)*(0.85+Math.random()*.4);
+ const win=myScore>=enemyScore,reward=win?2:1;
+ state.tickets+=reward;save();playSE(win?880:330);
+ $("#onlineResult").innerHTML=`<p><b>${esc(opponent.name)}</b>（${opponent.id}）と対戦！</p><p>${win?"🎉 勝利！":"💦 敗北…"} チケット${reward}枚を獲得</p><p>${esc(opponent.name)}さんとフレンドになりますか？</p><div class="row"><button onclick="addFriend('${opponent.id}','${opponent.name}');renderFriend()">フレンドになる</button><button class="secondary" onclick="renderFriend()">ならない</button></div>`;
+}
+function renderSettings(){
+ $("#app").innerHTML=`<h2>⚙️ 設定</h2><section class="card">
+ <label>BGM音量：<span id="bgmVal">${state.bgm}</span></label><input type="range" min="0" max="100" value="${state.bgm}" oninput="state.bgm=+this.value;document.querySelector('#bgmVal').textContent=this.value;save()">
+ <div class="row"><button class="secondary" onclick="toggleBGM()">BGM 再生／停止</button></div>
+ <label>SE音量：<span id="seVal">${state.se}</span></label><input type="range" min="0" max="100" value="${state.se}" oninput="state.se=+this.value;document.querySelector('#seVal').textContent=this.value;save();playSE(660)">
+ </section>
+ <section class="card" style="margin-top:14px"><h3>開発者ツール</h3><p class="muted">パスワードを入力すると開発者ツールに入れます。</p><button onclick="devLogin()">開発者ツールを開く</button></section>
+ <section class="card" style="margin-top:14px"><h3>アカウント削除</h3><p class="muted">この端末に保存されたゲームデータをすべて削除します。</p><button class="danger" onclick="deleteAccount()">アカウントを削除する</button></section>`;
+}
+function deleteAccount(){if(!confirm("本当にアカウントとゲームデータを削除しますか？"))return;localStorage.removeItem(SAVE_KEY);state=defaultState();save();tab="home";render();toast("データを削除しました")}
+function devLogin(){const pw=prompt("開発者パスワードを入力してください");if(pw!==DEV_PASSWORD)return toast("パスワードが違います");renderDev()}
+function renderDev(){
+ const r=state.rates;
+ $("#app").innerHTML=`<h2>🛠️ 開発者ツール</h2>
+ <section class="card"><h3>ガチャ確率</h3>${["N","R","SR","SSR","UR"].map(k=>`<label>${k}</label><input id="rate-${k}" type="number" min="0" step="0.1" value="${r[k]}">`).join("")}<br><button onclick="saveRates()">確率を保存</button></section>
+ <section class="card" style="margin-top:14px"><h3>チケット手動配布</h3><label>配布枚数</label><input id="grantTickets" type="number" value="10"><br><button onclick="grantTickets()">配布する</button></section>
+ <section class="card" style="margin-top:14px"><h3>ホーム仕様変更</h3><label>タイトル</label><input id="homeTitle" value="${esc(state.homeTitle)}"><label>説明文</label><textarea id="homeBanner">${esc(state.homeBanner)}</textarea><br><button onclick="saveHome()">保存する</button></section>
+ <section class="card" style="margin-top:14px"><h3>新キャラ登録</h3>
+ <label>名前</label><input id="newName" placeholder="例：まるドラゴン">
+ <label>絵文字</label><input id="newEmoji" value="🐲">
+ <label>属性</label><select id="newElement">${ELEMENTS.map(e=>`<option>${e}</option>`).join("")}</select>
+ <label>種族</label><select id="newRace">${RACES.map(r=>`<option>${r[0]}</option>`).join("")}</select>
+ <label>レア度</label><select id="newRarity">${["N","R","SR","SSR","UR"].map(r=>`<option>${r}</option>`).join("")}</select>
+ <label>HP</label><input id="newHp" type="number" value="300"><label>攻撃力</label><input id="newAtk" type="number" value="60">
+ <label>会心率（%）</label><input id="newCrit" type="number" value="10"><label>スキル</label><input id="newSkill" value="スペシャルアタック">
+ <br><button onclick="registerMonster()">登録してBOXに追加</button></section>
+ <br><button class="secondary" onclick="setTab('settings')">設定に戻る</button>`;
+}
+function saveRates(){for(const k of["N","R","SR","SSR","UR"])state.rates[k]=Math.max(0,+document.querySelector("#rate-"+k).value||0);save();toast("ガチャ確率を保存しました")}
+function grantTickets(){const n=Math.max(0,Math.floor(+$("#grantTickets").value||0));state.tickets+=n;save();toast(`チケットを${n}枚配布しました`)}
+function saveHome(){state.homeTitle=$("#homeTitle").value||"モンスターカードクエスト";state.homeBanner=$("#homeBanner").value;save();toast("ホームを変更しました")}
+function registerMonster(){const name=$("#newName").value.trim();if(!name)return toast("名前を入力してください");const m={id:"custom"+Date.now(),name,emoji:$("#newEmoji").value||"👾",element:$("#newElement").value,race:$("#newRace").value,rarity:$("#newRarity").value,hp:Math.max(1,+$("#newHp").value||1),atk:Math.max(1,+$("#newAtk").value||1),crit:Math.max(0,+$("#newCrit").value||0),skill:$("#newSkill").value||"スペシャルアタック"};state.custom.push(m);state.box.push(inst(m.id));save();toast("新キャラを登録しました")}
+function startQuest(id){
+ const q=QUESTS.find(x=>x.id===id),enemyBase=monster(q.enemy);
+ const enemy={...enemyBase,level:q.level,evo:0,hp:Math.round(enemyBase.hp*(1+(q.level-1)*.12)),atk:Math.round(enemyBase.atk*(1+(q.level-1)*.1))};
+ const mine=state.box.map(stats).sort((a,b)=>b.power-a.power)[0];
+ battle={quest:q,player:{...mine,maxHp:mine.hp},enemy:{...enemy,maxHp:enemy.hp},skillCd:0,log:`${q.name}開始！\n${displayName(mine)} VS ${enemy.name}`};
+ renderBattle();
+}
+function advantage(a,b){const cycle={炎:"風",風:"雷",雷:"水",水:"炎",光:"闇",闇:"光"};return cycle[a]===b?1.3:cycle[b]===a?.75:1}
+function renderBattle(){
+ const b=battle;
+ $("#app").innerHTML=`<h2>⚔️ ${b.quest.name}</h2><div class="grid wide">
+ <article class="card"><div class="emoji">${b.player.emoji}</div><h3>${esc(displayName(b.player))}</h3><p>HP ${Math.max(0,b.player.hp)} / ${b.player.maxHp}</p><div class="bar"><i style="width:${Math.max(0,b.player.hp/b.player.maxHp*100)}%"></i></div></article>
+ <article class="card"><div class="emoji">${b.enemy.emoji}</div><h3>${esc(b.enemy.name)}</h3><p>HP ${Math.max(0,b.enemy.hp)} / ${b.enemy.maxHp}</p><div class="bar"><i style="width:${Math.max(0,b.enemy.hp/b.enemy.maxHp*100)}%"></i></div></article></div>
+ <div class="row" style="margin:16px 0"><button onclick="battleTurn(false)">通常攻撃</button><button ${b.skillCd>0?"disabled":""} onclick="battleTurn(true)">スキル：${esc(b.player.skill)}${b.skillCd?`（あと${b.skillCd}ターン）`:""}</button><button class="secondary" onclick="setTab('home')">逃げる</button></div>
+ <div class="log">${esc(b.log)}</div>`;
+}
+function damage(attacker,defender,skill=false){
+ const crit=Math.random()*100<attacker.crit;
+ let dmg=attacker.atk*(skill?1.8:1)*advantage(attacker.element,defender.element)*(0.85+Math.random()*.3)*(crit?1.7:1);
+ return{dmg:Math.max(1,Math.round(dmg)),crit};
+}
+function battleTurn(skill){
+ const b=battle;let hit=damage(b.player,b.enemy,skill);b.enemy.hp-=hit.dmg;
+ b.log+=`\n${displayName(b.player)}の${skill?b.player.skill:"攻撃"}！ ${hit.dmg}ダメージ${hit.crit?"（会心！）":""}`;
+ b.skillCd=skill?3:Math.max(0,b.skillCd-1);playSE(skill?880:520);
+ if(b.enemy.hp<=0){
+   state.tickets+=b.quest.rewardTickets;state.gold+=b.quest.rewardGold;state.cleared[b.quest.id]=true;save();
+   openModal(`<h2>🎉 クエストクリア！</h2><p>報酬：🎟️${b.quest.rewardTickets} ／ 🪙${b.quest.rewardGold.toLocaleString()}</p><button onclick="closeModal();setTab('home')">ホームへ戻る</button>`);
+   return;
+ }
+ hit=damage(b.enemy,b.player,false);b.player.hp-=hit.dmg;
+ b.log+=`\n${b.enemy.name}の攻撃！ ${hit.dmg}ダメージ${hit.crit?"（会心！）":""}`;
+ if(b.player.hp<=0){openModal(`<h2>💦 敗北…</h2><p>モンスターを育成して再挑戦しよう。</p><button onclick="closeModal();setTab('monster')">モンスターを育成する</button>`);return}
+ renderBattle();
+}
+function openModal(html){$("#sheet").innerHTML=html;$("#modal").classList.add("open")}
+function closeModal(){$("#modal").classList.remove("open")}
+function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume()}
+function tone(freq,dur=.15,vol=.2){ensureAudio();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq;o.type="sine";g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}
+function playSE(freq){if(state.se>0)tone(freq,.15,state.se/100*.25)}
+function toggleBGM(){ensureAudio();if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;toast("BGMを停止しました");return}const notes=[262,330,392,523,392,330];let i=0;const play=()=>tone(notes[i++%notes.length],.45,state.bgm/100*.12);play();bgmTimer=setInterval(play,520);toast("BGMを再生しています")}
+save();render();
+</script>
+</body>
+</html>

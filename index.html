@@ -319,7 +319,7 @@ const QUESTS=[
   {id:"q5",name:"終焉の魔王城",desc:"闇をまとう強敵が君を待っている。",enemy:findQuestEnemy("闇",["悪魔","ドラゴン"],24,1380),rewardTickets:10,rewardGold:3500,level:24}
 ];
 const SAVE_KEY="school1-monster-card-quest-v1";
-const DEV_PASSWORD="school1-dev";
+const DEV_PASSWORD="1205";
 function makeFriendId(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const p=()=>Array.from({length:4},()=>c[Math.floor(Math.random()*c.length)]).join("");return p()+"-"+p()}
 function inst(monsterId,seq){return{uid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),monsterId,level:1,evo:0,seq:seq||1}}
 function defaultState(){

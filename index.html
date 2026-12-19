@@ -283,22 +283,40 @@ function findMonsterId(element,race,rarity){
   const found=BASE_MONSTERS.find(m=>(!element||m.element===element)&&(!race||m.race===race)&&(!rarity||m.rarity===rarity));
   return found?found.id:"m001";
 }
-function findQuestEnemy(element,races){
+function monsterPower(m){return m.hp+m.atk*8}
+function scaledQuestPower(m,level){
+  const hp=Math.round(m.hp*(1+(level-1)*.12));
+  const atk=Math.round(m.atk*(1+(level-1)*.1));
+  return hp+atk*8;
+}
+function findQuestEnemy(element,races,level,targetPower){
   const candidates=BASE_MONSTERS.filter(m=>m.element===element&&races.includes(m.race));
-  candidates.sort((a,b)=>(RARITY_RANK[b.rarity]-RARITY_RANK[a.rarity])||((b.hp+b.atk*8)-(a.hp+a.atk*8)));
+  candidates.sort((a,b)=>Math.abs(scaledQuestPower(a,level)-targetPower)-Math.abs(scaledQuestPower(b,level)-targetPower));
   return candidates.length?candidates[0].id:"m001";
 }
-const INITIAL_MONSTER_IDS=[
-  findMonsterId("風","獣","N"),
-  findMonsterId("水","鳥","R"),
-  findMonsterId("光","植物","SR")
-];
+const INITIAL_MONSTER_IDS=(()=>{
+  const usedIds=new Set(),usedElements=new Set(),ids=[];
+  const specs=[["N","獣"],["R","鳥"],["SR","植物"]];
+  for(const [rarity,race] of specs){
+    let candidates=BASE_MONSTERS.filter(m=>m.rarity===rarity&&m.race===race&&!usedIds.has(m.id));
+    if(!candidates.length)candidates=BASE_MONSTERS.filter(m=>m.rarity===rarity&&!usedIds.has(m.id));
+    candidates.sort((a,b)=>{
+      const elementPenalty=(usedElements.has(a.element)?1:0)-(usedElements.has(b.element)?1:0);
+      return elementPenalty||(monsterPower(a)-monsterPower(b));
+    });
+    const chosen=candidates[0]||BASE_MONSTERS[0];
+    ids.push(chosen.id);
+    usedIds.add(chosen.id);
+    usedElements.add(chosen.element);
+  }
+  return ids;
+})();
 const QUESTS=[
-  {id:"q1",name:"はじまりの草原",desc:"野生モンスターが暴れている。まずはここから討伐しよう。",enemy:findQuestEnemy("風",["獣"]),rewardTickets:1,rewardGold:300,level:1},
-  {id:"q2",name:"燃える火山洞窟",desc:"洞窟の奥で炎のモンスターが待ち構えている。",enemy:findQuestEnemy("炎",["ドラゴン","獣"]),rewardTickets:2,rewardGold:600,level:5},
-  {id:"q3",name:"深海神殿の守護者",desc:"水の守護者を倒して神殿の宝を取り戻せ。",enemy:findQuestEnemy("水",["水棲"]),rewardTickets:3,rewardGold:1000,level:10},
-  {id:"q4",name:"雷雲の天空城",desc:"空に浮かぶ城で雷のモンスターと対決する。",enemy:findQuestEnemy("雷",["鳥","ドラゴン","精霊"]),rewardTickets:5,rewardGold:1800,level:16},
-  {id:"q5",name:"終焉の魔王城",desc:"闇をまとう強敵が君を待っている。",enemy:findQuestEnemy("闇",["悪魔","ドラゴン"]),rewardTickets:10,rewardGold:3500,level:24}
+  {id:"q1",name:"はじまりの草原",desc:"野生モンスターが暴れている。まずはここから討伐しよう。",enemy:findQuestEnemy("風",["獣"],1,430),rewardTickets:1,rewardGold:300,level:1},
+  {id:"q2",name:"燃える火山洞窟",desc:"洞窟の奥で炎のモンスターが待ち構えている。",enemy:findQuestEnemy("炎",["ドラゴン","獣"],5,560),rewardTickets:2,rewardGold:600,level:5},
+  {id:"q3",name:"深海神殿の守護者",desc:"水の守護者を倒して神殿の宝を取り戻せ。",enemy:findQuestEnemy("水",["水棲"],12,720),rewardTickets:3,rewardGold:1000,level:12},
+  {id:"q4",name:"雷雲の天空城",desc:"空に浮かぶ城で雷のモンスターと対決する。",enemy:findQuestEnemy("雷",["鳥","ドラゴン","精霊"],18,980),rewardTickets:5,rewardGold:1800,level:18},
+  {id:"q5",name:"終焉の魔王城",desc:"闇をまとう強敵が君を待っている。",enemy:findQuestEnemy("闇",["悪魔","ドラゴン"],24,1380),rewardTickets:10,rewardGold:3500,level:24}
 ];
 const SAVE_KEY="school1-monster-card-quest-v1";
 const DEV_PASSWORD="school1-dev";
